@@ -9,14 +9,38 @@ export const viewport = {
   viewportFit: "cover",
 };
 
+const siteUrl = (
+  process.env.NEXT_PUBLIC_SITE_URL ||
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : "https://vaya.world")
+).replace(/\/+$/, "");
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: "VAYA — Know Before You Go",
   description: "VAYA — A cinematic scroll-driven journey through the world's most beautiful destinations. Know before you go.",
+  alternates: {
+    canonical: "/",
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
   openGraph: {
     title: "VAYA — Know Before You Go",
     description: "Discover crowd levels, seasonal conditions, and local insights before you travel.",
+    url: "/",
+    siteName: "VAYA",
     type: "website",
   },
+  ...(process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
+    ? {
+        verification: {
+          google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION,
+        },
+      }
+    : {}),
 };
 
 export default function RootLayout({
