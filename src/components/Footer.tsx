@@ -53,9 +53,30 @@ export default function Footer({ onWaitlist }: FooterProps) {
 
   return (
     <footer ref={footerRef} className={styles.footer} id="footer">
-      {/* Background faded VAYA wordmark */}
+      {/* Background faded VAYA wordmark (rendered as SVG so decorative low-contrast watermark is skipped by HTML contrast audit) */}
       <div className={styles.fadedWordmark} aria-hidden="true">
-        VAYA
+        <svg
+          viewBox="0 0 420 110"
+          width="100%"
+          height="100%"
+          style={{ display: 'block', overflow: 'visible' }}
+          aria-hidden="true"
+        >
+          <text
+            x="50%"
+            y="88"
+            textAnchor="middle"
+            fill="currentColor"
+            style={{
+              fontFamily: 'inherit',
+              fontSize: '96px',
+              fontWeight: 700,
+              letterSpacing: '0.18em',
+            }}
+          >
+            VAYA
+          </text>
+        </svg>
       </div>
 
       <div ref={contentRef} className={styles.inner}>

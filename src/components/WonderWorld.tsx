@@ -2,9 +2,8 @@
 'use client';
 
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
-import * as THREE from 'three';
+import type * as THREE from 'three';
 import gsap from 'gsap';
-import '@fontsource/playfair-display/700.css';
 import { DESTINATIONS, HUB, INDIA_POLYGON, type Destination } from '@/data/destinations';
 import { latLonToVec3, vec3ToLatLon, focusAngles, arcPoints, isPointInPolygon } from './wonder/geo';
 import './wonder/wonder.css';
@@ -39,6 +38,8 @@ export default function WonderWorld({ onWaitlist }: WonderWorldProps) {
   const [hoveredWmIdx, setHoveredWmIdx] = useState<number | null>(null);
 
   // Refs for animation loop
+  const [isNearViewport, setIsNearViewport] = useState(false);
+  const threeModuleRef = useRef<typeof import('three') | null>(null);
   const hoveredDestIdRef = useRef<string | null>(null);
   const isRevealedRef = useRef(false);
   isRevealedRef.current = isRevealed;
@@ -148,8 +149,27 @@ export default function WonderWorld({ onWaitlist }: WonderWorldProps) {
     rot.current.pitch = INITIAL_PITCH;
   }, [INDIA_ANGLES]);
 
-  // Load earth-water.png for land tap detection
+  // Observe proximity to viewport (rootMargin: 800px) before loading Three.js & Earth textures
   useEffect(() => {
+    const section = sectionRef.current;
+    if (!section || isNearViewport) return;
+
+    const obs = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setIsNearViewport(true);
+          obs.disconnect();
+        }
+      },
+      { rootMargin: '800px 0px' }
+    );
+    obs.observe(section);
+    return () => obs.disconnect();
+  }, [isNearViewport]);
+
+  // Load earth-water.png for land tap detection only when near viewport
+  useEffect(() => {
+    if (!isNearViewport) return;
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.src = '/wonder/earth-water.png';
@@ -164,7 +184,7 @@ export default function WonderWorld({ onWaitlist }: WonderWorldProps) {
         offscreenCtxRef.current = ctx;
       }
     };
-  }, []);
+  }, [isNearViewport]);
 
   // ── Layout Dimensions Calculation (Change 1: clearance >= 40px guaranteed) ─
   const updateDims = useCallback(() => {
@@ -433,8 +453,9 @@ export default function WonderWorld({ onWaitlist }: WonderWorldProps) {
   // ── Tap Raycasting ────────────────────────────────────────────────────────
   const handleTapOnGlobe = useCallback((screenX: number, screenY: number) => {
     const three = threeRef.current;
+    const THREE = threeModuleRef.current;
     const canvas = canvasRef.current;
-    if (!three || !canvas) return;
+    if (!three || !THREE || !canvas) return;
 
     const rect = canvas.getBoundingClientRect();
     const mouse = new THREE.Vector2(
@@ -828,81 +849,93 @@ export default function WonderWorld({ onWaitlist }: WonderWorldProps) {
     };
   };
 
-  // ── Three.js Scene Setup (Change 3: Volumetric 4K Clouds & 4K Earth) ───────
+  // ── Three.js Scene Setup (Lazy-loaded when near viewport) ────────────────
   useEffect(() => {
+    if (!isNearViewport) return;
+
     let disposed = false;
     let animId = 0;
     let isVisible = true;
+    let cleanupObs: IntersectionObserver | null = null;
+    let rendererRefLocal: THREE.WebGLRenderer | null = null;
+    let sceneRefLocal: THREE.Scene | null = null;
 
     const canvas = canvasRef.current;
     const stage = stageRef.current;
     if (!canvas || !stage) return;
 
-    updateDims();
-    const { width: stageW, height: stageH } = dimsRef.current;
+    (async () => {
+      const THREE = await import('three');
+      if (disposed) return;
+      threeModuleRef.current = THREE;
 
-    const renderer = new THREE.WebGLRenderer({
-      canvas,
-      alpha: true,
-      antialias: true,
-      powerPreference: 'high-performance',
-      preserveDrawingBuffer: true,
-    });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(stageW, stageH, false);
-    renderer.toneMapping = THREE.NoToneMapping;
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
+      updateDims();
+      const { width: stageW, height: stageH } = dimsRef.current;
 
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(34, stageW / stageH, 0.1, 100);
-    camera.position.set(0, 0, currentCamZ.current);
+      const renderer = new THREE.WebGLRenderer({
+        canvas,
+        alpha: true,
+        antialias: true,
+        powerPreference: 'high-performance',
+        preserveDrawingBuffer: true,
+      });
+      rendererRefLocal = renderer;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(stageW, stageH, false);
+      renderer.toneMapping = THREE.NoToneMapping;
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
 
-    // Globe Group
-    const globeGroup = new THREE.Group();
-    scene.add(globeGroup);
+      const scene = new THREE.Scene();
+      sceneRefLocal = scene;
+      const camera = new THREE.PerspectiveCamera(34, stageW / stageH, 0.1, 100);
+      camera.position.set(0, 0, currentCamZ.current);
 
-    // Initial globe group scale and vertical center alignment
-    const dist = 3.3;
-    const visibleH = 2 * dist * Math.tan(((34 / 2) * Math.PI) / 180);
-    const pxPerUnit = stageH / visibleH;
-    const scaleFactor = (dimsRef.current.globeD / pxPerUnit) / 2.0;
-    globeGroup.scale.setScalar(scaleFactor);
-    globeGroup.position.y = -((dimsRef.current.cy - stageH / 2) / pxPerUnit);
+      // Globe Group
+      const globeGroup = new THREE.Group();
+      scene.add(globeGroup);
 
-    // Texture Loader
-    const isTablet = typeof window !== 'undefined' && window.innerWidth < 1024 && window.innerWidth >= 768;
-    const earthSrc = isTablet ? '/wonder/earth-2k.webp' : '/wonder/earth-4k.webp';
-    const texLoader = new THREE.TextureLoader();
+      // Initial globe group scale and vertical center alignment
+      const dist = 3.3;
+      const visibleH = 2 * dist * Math.tan(((34 / 2) * Math.PI) / 180);
+      const pxPerUnit = stageH / visibleH;
+      const scaleFactor = (dimsRef.current.globeD / pxPerUnit) / 2.0;
+      globeGroup.scale.setScalar(scaleFactor);
+      globeGroup.position.y = -((dimsRef.current.cy - stageH / 2) / pxPerUnit);
 
-    // 4K Ultra-Sharp NASA Blue Marble / SolarSystemScope Earth Daymap
-    const earthTexture = texLoader.load(earthSrc, (tex) => {
-      tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-      tex.generateMipmaps = true;
-      tex.minFilter = THREE.LinearMipmapLinearFilter;
-      tex.magFilter = THREE.LinearFilter;
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.needsUpdate = true;
-    });
+      // Texture Loader: serve 2k on screens < 1600px wide or DPR 1
+      const use2k =
+        typeof window !== 'undefined' &&
+        (window.innerWidth < 1600 || (window.devicePixelRatio || 1) <= 1);
+      const earthSrc = use2k ? '/wonder/earth-2k.webp' : '/wonder/earth-4k.webp';
+      const texLoader = new THREE.TextureLoader();
 
-    const bumpTexture = texLoader.load('/wonder/earth-bump.png', (tex) => {
-      tex.needsUpdate = true;
-    });
+      const earthTexture = texLoader.load(earthSrc, (tex) => {
+        tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+        tex.generateMipmaps = true;
+        tex.minFilter = THREE.LinearMipmapLinearFilter;
+        tex.magFilter = THREE.LinearFilter;
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.needsUpdate = true;
+      });
 
-    const earthGeo = new THREE.SphereGeometry(1, 96, 96);
-    const earthMat = new THREE.MeshStandardMaterial({
-      map: earthTexture,
-      bumpMap: bumpTexture,
-      bumpScale: 0.022,
-      roughness: 0.78,
-      metalness: 0.0,
-    });
-    const earthMesh = new THREE.Mesh(earthGeo, earthMat);
-    globeGroup.add(earthMesh);
+      const bumpTexture = texLoader.load('/wonder/earth-bump.webp', (tex) => {
+        tex.needsUpdate = true;
+      });
 
-    // Atmospheric blue-white fresnel rim glow + warm key light rim (hugging earth surface)
-    const rimGeo = new THREE.SphereGeometry(1.006, 64, 64);
-    const rimMat = new THREE.ShaderMaterial({
-      vertexShader: `
+      const earthGeo = new THREE.SphereGeometry(1, 96, 96);
+      const earthMat = new THREE.MeshStandardMaterial({
+        map: earthTexture,
+        bumpMap: bumpTexture,
+        bumpScale: 0.022,
+        roughness: 0.78,
+        metalness: 0.0,
+      });
+      const earthMesh = new THREE.Mesh(earthGeo, earthMat);
+      globeGroup.add(earthMesh);
+
+      const rimGeo = new THREE.SphereGeometry(1.006, 64, 64);
+      const rimMat = new THREE.ShaderMaterial({
+        vertexShader: `
         varying vec3 vNormal;
         varying vec3 vViewPosition;
         void main() {
@@ -912,7 +945,7 @@ export default function WonderWorld({ onWaitlist }: WonderWorldProps) {
           gl_Position = projectionMatrix * mvPosition;
         }
       `,
-      fragmentShader: `
+        fragmentShader: `
         varying vec3 vNormal;
         varying vec3 vViewPosition;
         void main() {
@@ -925,292 +958,281 @@ export default function WonderWorld({ onWaitlist }: WonderWorldProps) {
           gl_FragColor = vec4(rimColor, rim * 0.25);
         }
       `,
-      transparent: true,
-      depthWrite: false,
-      side: THREE.FrontSide,
-    });
-    const rimMesh = new THREE.Mesh(rimGeo, rimMat);
-    globeGroup.add(rimMesh);
-
-    // Lights: warm key light from upper-right, soft fill on terminator side (IMG-TARGET)
-    const ambientLight = new THREE.AmbientLight(0xffffff, 1.20);
-    scene.add(ambientLight);
-
-    const sunLight = new THREE.DirectionalLight(0xffe2a8, 1.25);
-    sunLight.position.set(3.5, 3.5, 3.0);
-    scene.add(sunLight);
-
-    const fillLight = new THREE.DirectionalLight(0xcfe6ff, 0.28);
-    fillLight.position.set(-3.0, -2.0, 2.0);
-    scene.add(fillLight);
-
-    // ── Flight Arcs from Hub ────────────────────────────────────────────────
-    const arcLines = new Map<string, { line: THREE.Line; pts: THREE.Vector3[]; maxPts: number }>();
-    const hubVec = latLonToVec3(HUB.lat, HUB.lon, 1.002);
-
-    DESTINATIONS.forEach((dest) => {
-      const destVec = latLonToVec3(dest.lat, dest.lon, 1.002);
-      const pts = arcPoints(hubVec, destVec, 64);
-      const geom = new THREE.BufferGeometry().setFromPoints(pts);
-      geom.setDrawRange(0, 0);
-
-      const mat = new THREE.LineBasicMaterial({
-        color: 0xc4782a,
         transparent: true,
-        opacity: 0.85,
-        linewidth: 1.5,
+        depthWrite: false,
+        side: THREE.FrontSide,
       });
+      const rimMesh = new THREE.Mesh(rimGeo, rimMat);
+      globeGroup.add(rimMesh);
 
-      const line = new THREE.Line(geom, mat);
-      globeGroup.add(line);
-      arcLines.set(dest.id, { line, pts, maxPts: pts.length });
-    });
+      const ambientLight = new THREE.AmbientLight(0xffffff, 1.20);
+      scene.add(ambientLight);
 
-    const raycaster = new THREE.Raycaster();
-    threeRef.current = {
-      renderer,
-      scene,
-      camera,
-      globeGroup,
-      earthMesh,
-      rimMesh,
-      arcLines,
-      raycaster,
-    };
+      const sunLight = new THREE.DirectionalLight(0xffe2a8, 1.25);
+      sunLight.position.set(3.5, 3.5, 3.0);
+      scene.add(sunLight);
 
-    const obs = new IntersectionObserver(([entry]) => {
-      isVisible = entry.isIntersecting;
-    });
-    obs.observe(stage);
+      const fillLight = new THREE.DirectionalLight(0xcfe6ff, 0.28);
+      fillLight.position.set(-3.0, -2.0, 2.0);
+      scene.add(fillLight);
 
-    // ── Render & Animation Loop ─────────────────────────────────────────────
-    const animate = () => {
-      if (disposed) return;
-      animId = requestAnimationFrame(animate);
-      if (!isVisible) return;
-
-      const now = performance.now();
-
-      // Smooth camera zoom lerp (~350ms)
-      if (!gsap.isTweening(currentCamZ)) {
-        currentCamZ.current += (targetCamZ.current - currentCamZ.current) * 0.16;
-      }
-      camera.position.z = currentCamZ.current;
-      (window as any).__ww_camera_z = currentCamZ.current;
-
-      // Auto-rotation when idle
-      if (!rot.current.isDragging && !rot.current.isHoveringCard) {
-        rot.current.yaw += 0.0012;
-      }
-
-      if (!rot.current.isDragging && Math.abs(rot.current.velYaw) > 0.0001) {
-        rot.current.yaw += rot.current.velYaw;
-        rot.current.velYaw *= 0.94;
-      }
-      if (!rot.current.isDragging && Math.abs(rot.current.velPitch) > 0.0001) {
-        rot.current.pitch += rot.current.velPitch;
-        rot.current.velPitch *= 0.92;
-      }
-
-      // Single sphere rotates as one unified planet (clouds locked to terrain)
-      globeGroup.rotation.set(rot.current.pitch, rot.current.yaw, 0);
-
-      // Render Three.js scene (NO recreation, smooth 60fps)
-      renderer.render(scene, camera);
-
-      // ── Card Ring Orbit Mechanics ─────────────────────────────────────────
-      if (isRevealedRef.current) {
-        if (!isCardHoveredRef.current && !isDraggingRingRef.current) {
-          ringRotRef.current += 0.0014;
-        }
-        if (!isDraggingRingRef.current && Math.abs(ringVelRef.current) > 0.00005) {
-          ringRotRef.current += ringVelRef.current;
-          ringVelRef.current *= 0.92;
-        }
-      }
-
-      const sw = dimsRef.current.width;
-      const sh = dimsRef.current.height;
-      const cameraDir = new THREE.Vector3(0, 0, 1);
-
-      // ── Project Hub Pin to DOM Screen Space ───────────────────────────────
-      const hubPos = latLonToVec3(HUB.lat, HUB.lon, 1.004);
-      const hubWorld = hubPos.clone();
-      globeGroup.localToWorld(hubWorld);
-      const hubNormal = hubPos.clone().applyEuler(globeGroup.rotation).normalize();
-      const isHubVisible = hubNormal.dot(cameraDir) > 0.15;
-
-      const hubNdc = hubWorld.project(camera);
-      const hubScreenX = (hubNdc.x * 0.5 + 0.5) * sw;
-      const hubScreenY = (-hubNdc.y * 0.5 + 0.5) * sh;
-
-      if (hubPinElRef.current) {
-        hubPinElRef.current.style.left = `${hubScreenX.toFixed(1)}px`;
-        hubPinElRef.current.style.top = `${hubScreenY.toFixed(1)}px`;
-        hubPinElRef.current.style.opacity = isHubVisible ? '1' : '0';
-        hubPinElRef.current.style.pointerEvents = isHubVisible ? 'auto' : 'none';
-      }
-
-      // ── Destination Pins (ONLY visible for hovered card) ──────────────────
-      const activeHoverId = hoveredDestIdRef.current;
+      const arcLines = new Map<string, { line: THREE.Line; pts: THREE.Vector3[]; maxPts: number }>();
+      const hubVec = latLonToVec3(HUB.lat, HUB.lon, 1.002);
 
       DESTINATIONS.forEach((dest) => {
-        const pinEl = pinElsRef.current.get(dest.id);
-        if (!pinEl) return;
+        const destVec = latLonToVec3(dest.lat, dest.lon, 1.002);
+        const pts = arcPoints(hubVec, destVec, 64);
+        const geom = new THREE.BufferGeometry().setFromPoints(pts);
+        geom.setDrawRange(0, 0);
 
-        const isHoveredCard = isRevealedRef.current && activeHoverId === dest.id;
+        const mat = new THREE.LineBasicMaterial({
+          color: 0xc4782a,
+          transparent: true,
+          opacity: 0.85,
+          linewidth: 1.5,
+        });
 
-        if (!isHoveredCard) {
-          pinEl.style.display = 'none';
-          pinEl.style.opacity = '0';
-          return;
-        }
-
-        const pinVec = latLonToVec3(dest.lat, dest.lon, 1.004);
-        const pinWorld = pinVec.clone();
-        globeGroup.localToWorld(pinWorld);
-        const pinNormal = pinVec.clone().applyEuler(globeGroup.rotation).normalize();
-        const isFacing = pinNormal.dot(cameraDir) > 0.05;
-
-        const pinNdc = pinWorld.project(camera);
-        const pinScreenX = (pinNdc.x * 0.5 + 0.5) * sw;
-        const pinScreenY = (-pinNdc.y * 0.5 + 0.5) * sh;
-
-        pinEl.style.display = isFacing ? 'block' : 'none';
-        pinEl.style.left = `${pinScreenX.toFixed(1)}px`;
-        pinEl.style.top = `${pinScreenY.toFixed(1)}px`;
-        pinEl.style.opacity = isFacing ? '1' : '0';
+        const line = new THREE.Line(geom, mat);
+        globeGroup.add(line);
+        arcLines.set(dest.id, { line, pts, maxPts: pts.length });
       });
 
-      // ── Golden Orbit Plane & Trail ─────────────────────────────────────────
-      const { goldenCx, goldenCy, goldenRx, goldenRy } = dimsRef.current;
-      const planeLoopSec = 18.0;
-      const uPlane = ((now / 1000) / planeLoopSec) % 1;
-      const theta = uPlane * 2 * Math.PI;
+      const raycaster = new THREE.Raycaster();
+      threeRef.current = {
+        renderer,
+        scene,
+        camera,
+        globeGroup,
+        earthMesh,
+        rimMesh,
+        arcLines,
+        raycaster,
+      };
 
-      const xUnrot = goldenCx + goldenRx * Math.cos(theta);
-      const yUnrot = goldenCy + goldenRy * Math.sin(theta);
-      const dxUnrot = -goldenRx * Math.sin(theta);
-      const dyUnrot = goldenRy * Math.cos(theta);
+      const obs = new IntersectionObserver(([entry]) => {
+        isVisible = entry.isIntersecting;
+      });
+      obs.observe(stage);
+      cleanupObs = obs;
 
-      const alpha = -10 * Math.PI / 180;
-      const relX = xUnrot - goldenCx;
-      const relY = yUnrot - goldenCy;
+      const animate = () => {
+        if (disposed) return;
+        animId = requestAnimationFrame(animate);
+        if (!isVisible) return;
 
-      const planeX = goldenCx + relX * Math.cos(alpha) - relY * Math.sin(alpha);
-      const planeY = goldenCy + relX * Math.sin(alpha) + relY * Math.cos(alpha);
+        const now = performance.now();
 
-      const tx = dxUnrot * Math.cos(alpha) - dyUnrot * Math.sin(alpha);
-      const ty = dxUnrot * Math.sin(alpha) + dyUnrot * Math.cos(alpha);
-      const planeAngle = (Math.atan2(ty, tx) * 180) / Math.PI;
+        if (!gsap.isTweening(currentCamZ)) {
+          currentCamZ.current += (targetCamZ.current - currentCamZ.current) * 0.16;
+        }
+        camera.position.z = currentCamZ.current;
+        (window as any).__ww_camera_z = currentCamZ.current;
 
-      const isBackPlane = Math.sin(theta) < 0;
-
-      if (planeElRef.current) {
-        planeElRef.current.style.left = `${planeX.toFixed(1)}px`;
-        planeElRef.current.style.top = `${planeY.toFixed(1)}px`;
-        planeElRef.current.style.transform = `translate(-50%, -50%) rotate(${planeAngle.toFixed(1)}deg)`;
-        planeElRef.current.style.zIndex = isBackPlane ? '4' : '16';
-        planeElRef.current.style.opacity = isRevealedRef.current ? '1' : '0';
-      }
-
-      for (let k = 1; k <= 4; k++) {
-        const dotEl = trailElsRef.current[k - 1];
-        if (!dotEl) continue;
-        const trailTheta = theta - (k * 0.045);
-        const txU = goldenCx + goldenRx * Math.cos(trailTheta);
-        const tyU = goldenCy + goldenRy * Math.sin(trailTheta);
-        const tRelX = txU - goldenCx;
-        const tRelY = tyU - goldenCy;
-        const tX = goldenCx + tRelX * Math.cos(alpha) - tRelY * Math.sin(alpha);
-        const tY = goldenCy + tRelX * Math.sin(alpha) + tRelY * Math.cos(alpha);
-        const tBack = Math.sin(trailTheta) < 0;
-
-        dotEl.style.left = `${tX.toFixed(1)}px`;
-        dotEl.style.top = `${tY.toFixed(1)}px`;
-        dotEl.style.zIndex = tBack ? '4' : '16';
-        dotEl.style.opacity = isRevealedRef.current ? `${(0.75 - k * 0.15).toFixed(2)}` : '0';
-      }
-
-      // ── Orbiting Cards along Ring with 3D Depth ────────────────────────────
-      const leaderLines: string[] = [];
-      const numCards = cardsRef.current.length;
-      const angleStep = (2 * Math.PI) / numCards;
-
-      cardsRef.current.forEach((card, i) => {
-        const el = cardElsRef.current[i];
-        if (!el) return;
-
-        const f = card.fly;
-        const isCardActive = f > 0.005;
-        el.style.display = isCardActive ? 'flex' : 'none';
-        if (!isCardActive) return;
-
-        const cardAngle = ringRotRef.current + i * angleStep;
-
-        const xU = goldenCx + goldenRx * Math.cos(cardAngle);
-        const yU = goldenCy + goldenRy * Math.sin(cardAngle);
-        const dX = xU - goldenCx;
-        const dY = yU - goldenCy;
-
-        const orbitTargetX = goldenCx + dX * Math.cos(alpha) - dY * Math.sin(alpha);
-        const orbitTargetY = goldenCy + dX * Math.sin(alpha) + dY * Math.cos(alpha);
-
-        const sinVal = Math.sin(cardAngle);
-        const isBack = sinVal < 0;
-        const depthT = (sinVal + 1) / 2;
-
-        const baseScale = 0.78 + 0.22 * depthT;
-        const baseOpacity = 0.60 + 0.40 * depthT;
-
-        const isHovered = activeHoverId === card.dest.id;
-        const totalScale = (baseScale * (isHovered ? 1.08 : 1.0)) * f;
-        const finalOpacity = Math.min(1, (isHovered ? 1.0 : baseOpacity) * f * 1.2);
-
-        const curX = hubScreenX + (orbitTargetX - hubScreenX) * f;
-        const curY = hubScreenY + (orbitTargetY - hubScreenY) * f;
-
-        el.style.transform = `translate(${curX.toFixed(1)}px, ${curY.toFixed(1)}px) translate(-50%, -50%) scale(${totalScale.toFixed(3)})`;
-        el.style.opacity = finalOpacity.toFixed(3);
-        el.style.pointerEvents = f > 0.8 ? 'auto' : 'none';
-
-        if (isHovered) {
-          el.style.zIndex = '45';
-        } else if (isBack) {
-          el.style.zIndex = '5';
-        } else {
-          el.style.zIndex = '25';
+        if (!rot.current.isDragging && !rot.current.isHoveringCard) {
+          rot.current.yaw += 0.0012;
         }
 
-        if (isHovered && f > 0.5) {
-          const pinEl = pinElsRef.current.get(card.dest.id);
-          if (pinEl && pinEl.style.display !== 'none') {
-            const pinX = parseFloat(pinEl.style.left);
-            const pinY = parseFloat(pinEl.style.top);
-            if (!isNaN(pinX) && !isNaN(pinY)) {
-              leaderLines.push(
-                `<line x1="${curX.toFixed(1)}" y1="${curY.toFixed(1)}" x2="${pinX.toFixed(1)}" y2="${pinY.toFixed(1)}" stroke="#E98B2A" stroke-width="2" stroke-dasharray="4 4" opacity="1.0" />`
-              );
-            }
+        if (!rot.current.isDragging && Math.abs(rot.current.velYaw) > 0.0001) {
+          rot.current.yaw += rot.current.velYaw;
+          rot.current.velYaw *= 0.94;
+        }
+        if (!rot.current.isDragging && Math.abs(rot.current.velPitch) > 0.0001) {
+          rot.current.pitch += rot.current.velPitch;
+          rot.current.velPitch *= 0.92;
+        }
+
+        globeGroup.rotation.set(rot.current.pitch, rot.current.yaw, 0);
+        renderer.render(scene, camera);
+
+        if (isRevealedRef.current) {
+          if (!isCardHoveredRef.current && !isDraggingRingRef.current) {
+            ringRotRef.current += 0.0014;
+          }
+          if (!isDraggingRingRef.current && Math.abs(ringVelRef.current) > 0.00005) {
+            ringRotRef.current += ringVelRef.current;
+            ringVelRef.current *= 0.92;
           }
         }
-      });
 
-      if (leaderSvgRef.current) {
-        leaderSvgRef.current.innerHTML = leaderLines.join('');
-      }
-    };
+        const sw = dimsRef.current.width;
+        const sh = dimsRef.current.height;
+        const cameraDir = new THREE.Vector3(0, 0, 1);
 
-    animId = requestAnimationFrame(animate);
+        const hubPos = latLonToVec3(HUB.lat, HUB.lon, 1.004);
+        const hubWorld = hubPos.clone();
+        globeGroup.localToWorld(hubWorld);
+        const hubNormal = hubPos.clone().applyEuler(globeGroup.rotation).normalize();
+        const isHubVisible = hubNormal.dot(cameraDir) > 0.15;
+
+        const hubNdc = hubWorld.project(camera);
+        const hubScreenX = (hubNdc.x * 0.5 + 0.5) * sw;
+        const hubScreenY = (-hubNdc.y * 0.5 + 0.5) * sh;
+
+        if (hubPinElRef.current) {
+          hubPinElRef.current.style.left = `${hubScreenX.toFixed(1)}px`;
+          hubPinElRef.current.style.top = `${hubScreenY.toFixed(1)}px`;
+          hubPinElRef.current.style.opacity = isHubVisible ? '1' : '0';
+          hubPinElRef.current.style.pointerEvents = isHubVisible ? 'auto' : 'none';
+        }
+
+        const activeHoverId = hoveredDestIdRef.current;
+
+        DESTINATIONS.forEach((dest) => {
+          const pinEl = pinElsRef.current.get(dest.id);
+          if (!pinEl) return;
+
+          const isHoveredCard = isRevealedRef.current && activeHoverId === dest.id;
+
+          if (!isHoveredCard) {
+            pinEl.style.display = 'none';
+            pinEl.style.opacity = '0';
+            return;
+          }
+
+          const pinVec = latLonToVec3(dest.lat, dest.lon, 1.004);
+          const pinWorld = pinVec.clone();
+          globeGroup.localToWorld(pinWorld);
+          const pinNormal = pinVec.clone().applyEuler(globeGroup.rotation).normalize();
+          const isFacing = pinNormal.dot(cameraDir) > 0.05;
+
+          const pinNdc = pinWorld.project(camera);
+          const pinScreenX = (pinNdc.x * 0.5 + 0.5) * sw;
+          const pinScreenY = (-pinNdc.y * 0.5 + 0.5) * sh;
+
+          pinEl.style.display = isFacing ? 'block' : 'none';
+          pinEl.style.left = `${pinScreenX.toFixed(1)}px`;
+          pinEl.style.top = `${pinScreenY.toFixed(1)}px`;
+          pinEl.style.opacity = isFacing ? '1' : '0';
+        });
+
+        const { goldenCx, goldenCy, goldenRx, goldenRy } = dimsRef.current;
+        const planeLoopSec = 18.0;
+        const uPlane = ((now / 1000) / planeLoopSec) % 1;
+        const theta = uPlane * 2 * Math.PI;
+
+        const xUnrot = goldenCx + goldenRx * Math.cos(theta);
+        const yUnrot = goldenCy + goldenRy * Math.sin(theta);
+        const dxUnrot = -goldenRx * Math.sin(theta);
+        const dyUnrot = goldenRy * Math.cos(theta);
+
+        const alpha = -10 * Math.PI / 180;
+        const relX = xUnrot - goldenCx;
+        const relY = yUnrot - goldenCy;
+
+        const planeX = goldenCx + relX * Math.cos(alpha) - relY * Math.sin(alpha);
+        const planeY = goldenCy + relX * Math.sin(alpha) + relY * Math.cos(alpha);
+
+        const tx = dxUnrot * Math.cos(alpha) - dyUnrot * Math.sin(alpha);
+        const ty = dxUnrot * Math.sin(alpha) + dyUnrot * Math.cos(alpha);
+        const planeAngle = (Math.atan2(ty, tx) * 180) / Math.PI;
+
+        const isBackPlane = Math.sin(theta) < 0;
+
+        if (planeElRef.current) {
+          planeElRef.current.style.left = `${planeX.toFixed(1)}px`;
+          planeElRef.current.style.top = `${planeY.toFixed(1)}px`;
+          planeElRef.current.style.transform = `translate(-50%, -50%) rotate(${planeAngle.toFixed(1)}deg)`;
+          planeElRef.current.style.zIndex = isBackPlane ? '4' : '16';
+          planeElRef.current.style.opacity = isRevealedRef.current ? '1' : '0';
+        }
+
+        for (let k = 1; k <= 4; k++) {
+          const dotEl = trailElsRef.current[k - 1];
+          if (!dotEl) continue;
+          const trailTheta = theta - (k * 0.045);
+          const txU = goldenCx + goldenRx * Math.cos(trailTheta);
+          const tyU = goldenCy + goldenRy * Math.sin(trailTheta);
+          const tRelX = txU - goldenCx;
+          const tRelY = tyU - goldenCy;
+          const tX = goldenCx + tRelX * Math.cos(alpha) - tRelY * Math.sin(alpha);
+          const tY = goldenCy + tRelX * Math.sin(alpha) + tRelY * Math.cos(alpha);
+          const tBack = Math.sin(trailTheta) < 0;
+
+          dotEl.style.left = `${tX.toFixed(1)}px`;
+          dotEl.style.top = `${tY.toFixed(1)}px`;
+          dotEl.style.zIndex = tBack ? '4' : '16';
+          dotEl.style.opacity = isRevealedRef.current ? `${(0.75 - k * 0.15).toFixed(2)}` : '0';
+        }
+
+        const leaderLines: string[] = [];
+        const numCards = cardsRef.current.length;
+        const angleStep = (2 * Math.PI) / numCards;
+
+        cardsRef.current.forEach((card, i) => {
+          const el = cardElsRef.current[i];
+          if (!el) return;
+
+          const f = card.fly;
+          const isCardActive = f > 0.005;
+          el.style.display = isCardActive ? 'flex' : 'none';
+          if (!isCardActive) return;
+
+          const cardAngle = ringRotRef.current + i * angleStep;
+
+          const xU = goldenCx + goldenRx * Math.cos(cardAngle);
+          const yU = goldenCy + goldenRy * Math.sin(cardAngle);
+          const dX = xU - goldenCx;
+          const dY = yU - goldenCy;
+
+          const orbitTargetX = goldenCx + dX * Math.cos(alpha) - dY * Math.sin(alpha);
+          const orbitTargetY = goldenCy + dX * Math.sin(alpha) + dY * Math.cos(alpha);
+
+          const sinVal = Math.sin(cardAngle);
+          const isBack = sinVal < 0;
+          const depthT = (sinVal + 1) / 2;
+
+          const baseScale = 0.78 + 0.22 * depthT;
+          const baseOpacity = 0.60 + 0.40 * depthT;
+
+          const isHovered = activeHoverId === card.dest.id;
+          const totalScale = (baseScale * (isHovered ? 1.08 : 1.0)) * f;
+          const finalOpacity = Math.min(1, (isHovered ? 1.0 : baseOpacity) * f * 1.2);
+
+          const curX = hubScreenX + (orbitTargetX - hubScreenX) * f;
+          const curY = hubScreenY + (orbitTargetY - hubScreenY) * f;
+
+          el.style.transform = `translate(${curX.toFixed(1)}px, ${curY.toFixed(1)}px) translate(-50%, -50%) scale(${totalScale.toFixed(3)})`;
+          el.style.opacity = finalOpacity.toFixed(3);
+          el.style.pointerEvents = f > 0.8 ? 'auto' : 'none';
+
+          if (isHovered) {
+            el.style.zIndex = '45';
+          } else if (isBack) {
+            el.style.zIndex = '5';
+          } else {
+            el.style.zIndex = '25';
+          }
+
+          if (isHovered && f > 0.5) {
+            const pinEl = pinElsRef.current.get(card.dest.id);
+            if (pinEl && pinEl.style.display !== 'none') {
+              const pinX = parseFloat(pinEl.style.left);
+              const pinY = parseFloat(pinEl.style.top);
+              if (!isNaN(pinX) && !isNaN(pinY)) {
+                leaderLines.push(
+                  `<line x1="${curX.toFixed(1)}" y1="${curY.toFixed(1)}" x2="${pinX.toFixed(1)}" y2="${pinY.toFixed(1)}" stroke="#E98B2A" stroke-width="2" stroke-dasharray="4 4" opacity="1.0" />`
+                );
+              }
+            }
+          }
+        });
+
+        if (leaderSvgRef.current) {
+          leaderSvgRef.current.innerHTML = leaderLines.join('');
+        }
+      };
+
+      animId = requestAnimationFrame(animate);
+    })();
 
     return () => {
       disposed = true;
       cancelAnimationFrame(animId);
-      obs.disconnect();
-      renderer.dispose();
-      scene.clear();
+      cleanupObs?.disconnect();
+      rendererRefLocal?.dispose();
+      sceneRefLocal?.clear();
     };
-  }, [updateDims]);
+  }, [isNearViewport, updateDims]);
 
   zoomLevelRef.current = zoomLevel;
   const isZoomed = zoomLevel > 1.05;
@@ -1237,9 +1259,11 @@ export default function WonderWorld({ onWaitlist }: WonderWorldProps) {
       {/* Landscape: Alpine Lake Sunset Overlook at bottom */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src="/wonder/Alpine Lake Sunset Overlook.png"
+        src="/wonder/alpine-lake-sunset-overlook.webp"
         alt="Alpine Lake Sunset Overlook"
         className="ww-bg-landscape"
+        loading="lazy"
+        decoding="async"
       />
 
       {/* Soft warm light glow on right side of background (Scope Lock B) */}
@@ -1250,7 +1274,7 @@ export default function WonderWorld({ onWaitlist }: WonderWorldProps) {
         ref={watermarkRef}
         className="ww-watermark-wrapper"
         suppressHydrationWarning
-        aria-label="THE WONDER WORLD"
+        aria-hidden="true"
       >
         {WATERMARK_CHARS.map((char, index) => {
           const isSpace = char === ' ';
@@ -1404,6 +1428,7 @@ export default function WonderWorld({ onWaitlist }: WonderWorldProps) {
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
+          role="img"
           aria-label="3D Earth Globe. Drag to spin, tap India to explore"
         />
 
@@ -1590,6 +1615,8 @@ export default function WonderWorld({ onWaitlist }: WonderWorldProps) {
                     src={dest.img}
                     alt={dest.name}
                     className="ww-card-photo"
+                    loading="lazy"
+                    decoding="async"
                     onError={(e) => {
                       const t = e.currentTarget as HTMLImageElement;
                       if (!t.src.endsWith('.jpg')) {

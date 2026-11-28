@@ -2,12 +2,6 @@
 
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 
-import '@fontsource/playfair-display/500.css';
-import '@fontsource/playfair-display/600.css';
-import '@fontsource/outfit/400.css';
-import '@fontsource/outfit/500.css';
-import '@fontsource/outfit/600.css';
-import '@fontsource/outfit/700.css';
 
 import gsap from 'gsap';
 
@@ -642,6 +636,10 @@ export default function MeetVaya({ onWaitlist }: MeetVayaProps) {
 
             className="mv-window-bg"
 
+            loading="lazy"
+
+            decoding="async"
+
             draggable={false}
 
           />
@@ -659,6 +657,10 @@ export default function MeetVaya({ onWaitlist }: MeetVayaProps) {
           alt=""
 
           className="mv-plate-img"
+
+          loading="lazy"
+
+          decoding="async"
 
           draggable={false}
 
@@ -926,11 +928,15 @@ export default function MeetVaya({ onWaitlist }: MeetVayaProps) {
 
           <img
 
-            src="/meet/hand-back.png"
+            src="/meet/hand-back.webp"
 
             alt="Hand holding phone"
 
             className="mv-hand-back-img"
+
+            loading="lazy"
+
+            decoding="async"
 
             draggable={false}
 
@@ -944,11 +950,15 @@ export default function MeetVaya({ onWaitlist }: MeetVayaProps) {
 
             ref={thumbRef}
 
-            src="/meet/thumb.png"
+            src="/meet/thumb.webp"
 
             alt=""
 
             className="mv-thumb-img"
+
+            loading="lazy"
+
+            decoding="async"
 
             draggable={false}
 

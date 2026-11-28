@@ -21,50 +21,51 @@ export interface ProblemMedia {
 
 export const PROBLEM_MEDIA_MAP: Record<string, ProblemMedia> = {
   overcrowding: {
-    mp4: "/videos/overcrowding.mp4",
+    mp4: "/videos/challenges/overcrowding.mp4",
     webm: "/videos/challenges/overcrowding.webm",
-    mov: "/videos/challenges/overcrowding.mov",
-    webp: "/assets/challenges/overcrowding.webp",
-    poster: "/assets/challenges/overcrowding-poster.png",
+    poster: "/assets/challenges/overcrowding-poster.webp",
     cropPhone: true,
   },
   "local-guides": {
-    mp4: "/videos/local-guide.mp4",
-    webm: "/videos/local-guide.webm",
-    webp: "/assets/challenges/local-guides.webp",
-    poster: "/assets/challenges/local-guides-poster.png",
+    mp4: "/videos/challenges/local-guides.mp4",
+    webm: "/videos/challenges/local-guides.webm",
+    poster: "/assets/challenges/local-guides-poster.webp",
     cropPhone: false,
   },
   "changing-plans": {
-    webp: "/assets/challenges/changing-plans.webp",
-    poster: "/assets/challenges/changing-plans-poster.png",
+    mp4: "/videos/challenges/changing-plans.mp4",
+    webm: "/videos/challenges/changing-plans.webm",
+    poster: "/assets/challenges/changing-plans-poster.webp",
   },
   prices: {
-    webp: "/assets/challenges/unreasonable-prices.webp",
-    poster: "/assets/challenges/unreasonable-prices-poster.png",
+    mp4: "/videos/challenges/unreasonable-prices.mp4",
+    webm: "/videos/challenges/unreasonable-prices.webm",
+    poster: "/assets/challenges/unreasonable-prices-poster.webp",
   },
   safety: {
-    webp: "/assets/challenges/safety-concerns.webp",
-    poster: "/assets/challenges/safety-concerns-poster.png",
+    mp4: "/videos/challenges/safety-concerns.mp4",
+    webm: "/videos/challenges/safety-concerns.webm",
+    poster: "/assets/challenges/safety-concerns-poster.webp",
   },
   planning: {
-    webp: "/assets/challenges/too-much-planning.webp",
-    poster: "/assets/challenges/too-much-planning-poster.png",
+    mp4: "/videos/challenges/too-much-planning.mp4",
+    webm: "/videos/challenges/too-much-planning.webm",
+    poster: "/assets/challenges/too-much-planning-poster.webp",
   },
 };
 
 export const PROBLEM_WEBP_MAP: Record<string, string> = {
-  overcrowding: "/assets/challenges/overcrowding.webp",
-  "local-guides": "/assets/challenges/local-guides.webp",
-  localGuides: "/assets/challenges/local-guides.webp",
-  "changing-plans": "/assets/challenges/changing-plans.webp",
-  changingPlans: "/assets/challenges/changing-plans.webp",
-  prices: "/assets/challenges/unreasonable-prices.webp",
-  unreasonablePrices: "/assets/challenges/unreasonable-prices.webp",
-  safety: "/assets/challenges/safety-concerns.webp",
-  safetyConcerns: "/assets/challenges/safety-concerns.webp",
-  planning: "/assets/challenges/too-much-planning.webp",
-  tooMuchPlanning: "/assets/challenges/too-much-planning.webp",
+  overcrowding: "/assets/challenges/overcrowding-poster.webp",
+  "local-guides": "/assets/challenges/local-guides-poster.webp",
+  localGuides: "/assets/challenges/local-guides-poster.webp",
+  "changing-plans": "/assets/challenges/changing-plans-poster.webp",
+  changingPlans: "/assets/challenges/changing-plans-poster.webp",
+  prices: "/assets/challenges/unreasonable-prices-poster.webp",
+  unreasonablePrices: "/assets/challenges/unreasonable-prices-poster.webp",
+  safety: "/assets/challenges/safety-concerns-poster.webp",
+  safetyConcerns: "/assets/challenges/safety-concerns-poster.webp",
+  planning: "/assets/challenges/too-much-planning-poster.webp",
+  tooMuchPlanning: "/assets/challenges/too-much-planning-poster.webp",
 };
 
 export const PROBLEMS: Problem[] = [

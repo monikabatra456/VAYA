@@ -25,12 +25,35 @@ export default function MeetPhoneScreen({
   onWaitlist,
   onVideoTimeUpdate,
 }: MeetPhoneScreenProps) {
+  const rootRef = useRef<HTMLDivElement>(null);
   const video1Ref = useRef<HTMLVideoElement>(null);
   const video2Ref = useRef<HTMLVideoElement>(null);
+  const [nearViewport, setNearViewport] = useState(false);
 
   // Step 2 animation triggers
   const [barsAnimated, setBarsAnimated] = useState(false);
   const [alertCardVisible, setAlertCardVisible] = useState(false);
+
+  // Only preload/load phone videos when Meet section is within ~1 viewport
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el || nearViewport) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setNearViewport(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setNearViewport(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: '800px 0px' }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [nearViewport]);
 
   // Video playback management tied to activeStep and isSectionInView
   useEffect(() => {
@@ -75,6 +98,7 @@ export default function MeetPhoneScreen({
 
   return (
     <div
+      ref={rootRef}
       className="mv-phone-screen-root"
       style={{
         position: 'relative',
@@ -160,10 +184,10 @@ export default function MeetPhoneScreen({
         <video
           ref={video1Ref}
           src="/videos/phone-plan-trip.mp4"
-          poster="/videos/phone-plan-trip-poster.jpg"
+          poster="/videos/phone-plan-trip-poster.webp"
           muted
           playsInline
-          preload="auto"
+          preload={nearViewport ? 'metadata' : 'none'}
           loop={false}
           onTimeUpdate={(e) => onVideoTimeUpdate?.(0, e.currentTarget.currentTime)}
           style={{
@@ -173,7 +197,9 @@ export default function MeetPhoneScreen({
             objectPosition: 'left top',
             display: 'block',
           }}
-        />
+        >
+          <track kind="captions" src="/captions/empty.vtt" srcLang="en" label="English" />
+        </video>
       </div>
 
       {/* ── STEP 1: Data-Driven Decisions (phone-itinerary.mp4) ───────────── */}
@@ -195,10 +221,10 @@ export default function MeetPhoneScreen({
         <video
           ref={video2Ref}
           src="/videos/phone-itinerary.mp4"
-          poster="/videos/phone-itinerary-poster.jpg"
+          poster="/videos/phone-itinerary-poster.webp"
           muted
           playsInline
-          preload="auto"
+          preload={nearViewport ? 'metadata' : 'none'}
           loop={false}
           onTimeUpdate={(e) => onVideoTimeUpdate?.(1, e.currentTarget.currentTime)}
           style={{
@@ -208,7 +234,9 @@ export default function MeetPhoneScreen({
             objectPosition: 'left top',
             display: 'block',
           }}
-        />
+        >
+          <track kind="captions" src="/captions/empty.vtt" srcLang="en" label="English" />
+        </video>
       </div>
 
       {/* ── STEP 2: Better Experiences (Rebuilt HTML/CSS Crowd Forecast) ─── */}
@@ -273,8 +301,12 @@ export default function MeetPhoneScreen({
 
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/meet/vaya-symbol.png"
+              src="/meet/vaya-symbol.webp"
               alt="VAYA"
+              width={80}
+              height={80}
+              loading="lazy"
+              decoding="async"
               style={{ height: '5cqw', width: 'auto' }}
               draggable={false}
             />

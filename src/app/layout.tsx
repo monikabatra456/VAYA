@@ -1,6 +1,22 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import TrackingProvider from "@/components/TrackingProvider";
+import "@fontsource/outfit/300.css";
+import "@fontsource/outfit/400.css";
+import "@fontsource/outfit/500.css";
+import "@fontsource/outfit/600.css";
+import "@fontsource/outfit/700.css";
+import "@fontsource/plus-jakarta-sans/300.css";
+import "@fontsource/plus-jakarta-sans/400.css";
+import "@fontsource/plus-jakarta-sans/500.css";
+import "@fontsource/plus-jakarta-sans/600.css";
+import "@fontsource/plus-jakarta-sans/700.css";
+import "@fontsource/playfair-display/500.css";
+import "@fontsource/playfair-display/600.css";
+import "@fontsource/playfair-display/700.css";
+import "@fontsource/caveat/400.css";
+import "@fontsource/caveat/500.css";
+import "@fontsource/kaushan-script/400.css";
 import "./globals.css";
 
 export const viewport = {
@@ -50,16 +66,21 @@ export default function RootLayout({
     <html lang="en">
       <head>
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-        {/* Google Fonts — loaded at runtime by browser, not at build time */}
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        {/* Preload Hero LCP image (desktop & mobile) */}
         <link
-          href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;500&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Outfit:wght@200;300;400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;1,500&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap"
-          rel="stylesheet"
+          rel="preload"
+          as="image"
+          href="/hero/real/mobile/base.webp"
+          media="(max-width: 767px)"
+          fetchPriority="high"
         />
-        {/* Preload Wonder World 3D Globe Earth textures to prevent black flash */}
-        <link rel="preload" as="image" href="/wonder/earth-4k.webp" type="image/webp" />
-        <link rel="preload" as="image" href="/wonder/earth-2k.webp" type="image/webp" />
+        <link
+          rel="preload"
+          as="image"
+          href="/hero/real/base.webp"
+          media="(min-width: 768px)"
+          fetchPriority="high"
+        />
       </head>
       <body>
         <Suspense fallback={null}>

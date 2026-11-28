@@ -61,8 +61,16 @@ const adminNoStoreHeaders = [
   },
 ];
 
+const staticCacheHeaders = [
+  {
+    key: 'Cache-Control',
+    value: 'public, max-age=31536000, immutable',
+  },
+];
+
 const nextConfig = {
   poweredByHeader: false,
+  productionBrowserSourceMaps: true,
   eslint: {
     ignoreDuringBuilds: true,
   },
@@ -71,6 +79,38 @@ const nextConfig = {
       {
         source: '/:path*',
         headers: securityHeaders,
+      },
+      {
+        source: '/_next/static/:path*',
+        headers: staticCacheHeaders,
+      },
+      {
+        source: '/assets/:path*',
+        headers: staticCacheHeaders,
+      },
+      {
+        source: '/hero/:path*',
+        headers: staticCacheHeaders,
+      },
+      {
+        source: '/wonder/:path*',
+        headers: staticCacheHeaders,
+      },
+      {
+        source: '/videos/:path*',
+        headers: staticCacheHeaders,
+      },
+      {
+        source: '/images/:path*',
+        headers: staticCacheHeaders,
+      },
+      {
+        source: '/meet/:path*',
+        headers: staticCacheHeaders,
+      },
+      {
+        source: '/fonts/:path*',
+        headers: staticCacheHeaders,
       },
       {
         source: '/admin/:path*',

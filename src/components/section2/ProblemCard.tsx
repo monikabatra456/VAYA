@@ -144,7 +144,6 @@ export default function ProblemCard({
         onMouseEnter={handleMouseEnter}
         onFocus={() => onActivate(problem.id)}
         onBlur={onDeactivate}
-        aria-label={`${problem.title}: ${problem.description}`}
         style={{
           display: "flex",
           alignItems: "center",

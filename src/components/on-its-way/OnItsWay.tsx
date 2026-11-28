@@ -3,12 +3,6 @@
 
 import React, { useEffect, useRef } from 'react';
 import Image from 'next/image';
-import '@fontsource/playfair-display/700.css';
-import '@fontsource/kaushan-script/400.css';
-import '@fontsource/plus-jakarta-sans/400.css';
-import '@fontsource/plus-jakarta-sans/500.css';
-import '@fontsource/plus-jakarta-sans/600.css';
-import '@fontsource/plus-jakarta-sans/700.css';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import styles from './OnItsWay.module.css';
@@ -161,7 +155,6 @@ export default function OnItsWay({ navbarRef }: OnItsWayProps) {
             src="/assets/on-its-way/bg-sky-mountains.webp"
             alt="Golden sunrise over alpine mountain peaks and cloud sea"
             fill
-            priority
             quality={92}
             sizes="100vw"
             className={styles.backgroundImage}

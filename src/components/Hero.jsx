@@ -9,8 +9,9 @@ import gsap from "gsap";
 import { HERO_CONFIG as C } from "@/app/heroConfig";
 
 // ── Asset paths ──────────────────────────────────────────────────────────────
-const PLANE_SRC   = "/assets/plane-1000.webp";
-const SCENE_B_SRC = "/hero/scene-b.jpg";
+const PLANE_SRC          = "/assets/plane-1000.webp";
+const SCENE_B_SRC        = "/hero/scene-b.webp";
+const SCENE_B_MOBILE_SRC = "/hero/scene-b-mobile.webp";
 
 // ── Z-index hierarchy ────────────────────────────────────────────────────────
 // base(10) < cloud-far(20) < cloud-mid(30) < PLANE(40) < cloud-near(50)
@@ -416,47 +417,101 @@ export default function Hero() {
     >
       <div className="hero-sticky">
 
-        {/* ── 1. BASE (z10) ────────────────────────────────────────────────── */}
+        {/* ── 1. BASE (z10) — LCP element ──────────────────────────────────── */}
         <div ref={baseRef} style={layerStyle(Z.base)}>
           <picture>
-            <source media="(max-width: 767px)" srcSet="/hero/real/mobile/base.webp"/>
-            <img src="/hero/real/base.webp" alt="VAYA Valley Base" className="hero-bg-layer" style={{ objectPosition: "62% 49%" }} draggable={false}/>
+            <source media="(max-width: 767px)" srcSet="/hero/real/mobile/base.webp" width={1200} height={669} />
+            <img
+              src="/hero/real/base.webp"
+              alt="VAYA Valley Base"
+              width={2400}
+              height={1339}
+              fetchPriority="high"
+              loading="eager"
+              decoding="async"
+              className="hero-bg-layer"
+              style={{ objectPosition: "62% 49%" }}
+              draggable={false}
+            />
           </picture>
         </div>
 
         {/* ── 2. CLOUD-FAR (z20) ───────────────────────────────────────────── */}
         <div ref={cloudFarRef} style={layerStyle(Z.far)}>
           <picture>
-            <source media="(max-width: 767px)" srcSet="/hero/real/mobile/cloud-far.webp"/>
-            <img src="/hero/real/cloud-far.webp" alt="" className="hero-bg-layer" style={{ objectPosition: "62% 49%" }} draggable={false}/>
+            <source media="(max-width: 767px)" srcSet="/hero/real/mobile/cloud-far.webp" width={1200} height={669} />
+            <img
+              src="/hero/real/cloud-far.webp"
+              alt=""
+              width={2400}
+              height={1339}
+              loading="lazy"
+              decoding="async"
+              className="hero-bg-layer"
+              style={{ objectPosition: "62% 49%" }}
+              draggable={false}
+            />
           </picture>
         </div>
 
         {/* ── 3. CLOUD-MID (z30) ───────────────────────────────────────────── */}
         <div ref={cloudMidRef} style={layerStyle(Z.mid)}>
           <picture>
-            <source media="(max-width: 767px)" srcSet="/hero/real/mobile/cloud-mid.webp"/>
-            <img src="/hero/real/cloud-mid.webp" alt="" className="hero-bg-layer" style={{ objectPosition: "62% 49%" }} draggable={false}/>
+            <source media="(max-width: 767px)" srcSet="/hero/real/mobile/cloud-mid.webp" width={1200} height={669} />
+            <img
+              src="/hero/real/cloud-mid.webp"
+              alt=""
+              width={2400}
+              height={1339}
+              loading="lazy"
+              decoding="async"
+              className="hero-bg-layer"
+              style={{ objectPosition: "62% 49%" }}
+              draggable={false}
+            />
           </picture>
         </div>
 
         {/* ── 4. PLANE (z40) ───────────────────────────────────────────────── */}
         <div ref={planeRef} className="hero-plane" style={{ zIndex: Z.plane, visibility: "hidden", opacity: 0 }}>
-          <img src={PLANE_SRC} alt="VAYA airliner" draggable={false}/>
+          <img src={PLANE_SRC} alt="VAYA airliner" width={1000} height={581} fetchPriority="high" loading="eager" decoding="async" draggable={false}/>
           <div ref={contrailRef} className="hero-contrail"/>
         </div>
 
         {/* ── 5. CLOUD-NEAR (z50, ABOVE PLANE) ─────────────────────────────── */}
         <div ref={cloudNearRef} style={layerStyle(Z.near, { opacity: 0 })}>
           <picture>
-            <source media="(max-width: 767px)" srcSet="/hero/real/mobile/cloud-near.webp"/>
-            <img src="/hero/real/cloud-near.webp" alt="" className="hero-bg-layer" style={{ objectPosition: "62% 49%" }} draggable={false}/>
+            <source media="(max-width: 767px)" srcSet="/hero/real/mobile/cloud-near.webp" width={1200} height={669} />
+            <img
+              src="/hero/real/cloud-near.webp"
+              alt=""
+              width={2400}
+              height={1339}
+              loading="lazy"
+              decoding="async"
+              className="hero-bg-layer"
+              style={{ objectPosition: "62% 49%" }}
+              draggable={false}
+            />
           </picture>
         </div>
 
         {/* ── 6. SCENE B (z60) ─────────────────────────────────────────────── */}
         <div ref={sceneBRef} style={layerStyle(Z.sceneB, { transformOrigin: "50% 50%", opacity: 0 })}>
-          <img src={SCENE_B_SRC} alt="VAYA Alpine Lake" className="hero-bg-layer" style={{ objectPosition: "50% 50%" }} draggable={false}/>
+          <picture>
+            <source media="(max-width: 767px)" srcSet={SCENE_B_MOBILE_SRC} width={1200} height={669} />
+            <img
+              src={SCENE_B_SRC}
+              alt="VAYA Alpine Lake"
+              width={2048}
+              height={1143}
+              loading="lazy"
+              decoding="async"
+              className="hero-bg-layer"
+              style={{ objectPosition: "50% 50%" }}
+              draggable={false}
+            />
+          </picture>
         </div>
 
         {/* ── 7. VIGNETTE — "mountain walls closing in" (z65) ──────────────── */}

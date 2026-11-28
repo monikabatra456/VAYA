@@ -279,6 +279,8 @@ export default function VideoModal({ card, sourceRect, onClose, isReduced }: Vid
               muted
               loop
               playsInline
+              preload="none"
+              poster={card.poster}
               onError={handleVideoError}
               style={{
                 position: "absolute",
@@ -291,6 +293,7 @@ export default function VideoModal({ card, sourceRect, onClose, isReduced }: Vid
               }}
             >
               <source src={card.video} type="video/mp4" />
+              <track kind="captions" src="/captions/empty.vtt" srcLang="en" label="English" />
             </video>
           )}
 

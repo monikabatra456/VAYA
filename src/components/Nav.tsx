@@ -56,29 +56,70 @@ export default function Nav({ onWaitlist }: NavProps) {
     };
   }, []);
 
-  // ── Scroll spy for active section ──────────────────────────────────────────
+  // ── Cached section bounds (avoids forced reflows on scroll) ───────────────
+  const cachedLayoutRef = useRef<{
+    scrollHeight: number;
+    sections: { id: string; top: number; bottom: number }[];
+    s2Top: number | null;
+  }>({ scrollHeight: 0, sections: [], s2Top: null });
+
+  const refreshCachedLayout = useCallback(() => {
+    if (typeof window === "undefined") return;
+    const scrollY = window.scrollY;
+    const sections: { id: string; top: number; bottom: number }[] = [];
+    let s2Top: number | null = null;
+    for (const page of NAV_PAGES) {
+      const el = document.getElementById(page.id);
+      if (el) {
+        const r = el.getBoundingClientRect();
+        const top = r.top + scrollY;
+        const bottom = r.bottom + scrollY;
+        sections.push({ id: page.id, top, bottom });
+        if (page.id === "challenges") s2Top = top;
+      }
+    }
+    cachedLayoutRef.current = {
+      scrollHeight: document.body.scrollHeight,
+      sections,
+      s2Top,
+    };
+  }, []);
+
+  useEffect(() => {
+    refreshCachedLayout();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(refreshCachedLayout) : null;
+    if (ro) ro.observe(document.body);
+    window.addEventListener("resize", refreshCachedLayout, { passive: true });
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", refreshCachedLayout);
+    };
+  }, [refreshCachedLayout]);
+
+  // ── Scroll spy for active section (reads only window.scrollY / innerHeight) ─
   const handleScroll = useCallback(() => {
+    const { scrollHeight, sections } = cachedLayoutRef.current;
+    const scrollY = window.scrollY;
+    const vh = window.innerHeight;
+
     // At footer, keep V ON ITS WAY active
-    if (window.innerHeight + window.scrollY >= document.body.scrollHeight - 150) {
+    if (scrollHeight > 0 && vh + scrollY >= scrollHeight - 150) {
       setActiveId("on-its-way");
       return;
     }
 
     let found = "hero";
-    for (const page of NAV_PAGES) {
-      const el = document.getElementById(page.id);
-      if (el) {
-        const r = el.getBoundingClientRect();
-        if (page.id === "wonder") {
-          // III is highlighted from the moment the wrapper top reaches the viewport top until the wrapper bottom leaves
-          if (r.top <= 10 && r.bottom >= 10) {
-            found = page.id;
-            break;
-          }
-        } else if (r.top <= window.innerHeight * 0.55 && r.bottom >= window.innerHeight * 0.12) {
-          found = page.id;
+    for (const sec of sections) {
+      const top = sec.top - scrollY;
+      const bottom = sec.bottom - scrollY;
+      if (sec.id === "wonder") {
+        if (top <= 10 && bottom >= 10) {
+          found = sec.id;
           break;
         }
+      } else if (top <= vh * 0.55 && bottom >= vh * 0.12) {
+        found = sec.id;
+        break;
       }
     }
     setActiveId(found);
@@ -94,38 +135,40 @@ export default function Nav({ onWaitlist }: NavProps) {
   useEffect(() => {
     if (isMobile) return;
 
-    const s2 = document.getElementById("challenges");
-    if (!s2) return;
-
     const checkTrigger = () => {
-      const r = s2.getBoundingClientRect();
-      // Section 2 enters when its top is within 96% of viewport height
-      const aboutToEnter = r.top <= window.innerHeight * 0.96;
+      const s2Top = cachedLayoutRef.current.s2Top;
+      if (s2Top === null) return;
+      const top = s2Top - window.scrollY;
+      const aboutToEnter = top <= window.innerHeight * 0.96;
       setOnHome(!aboutToEnter);
     };
 
     window.addEventListener("scroll", checkTrigger, { passive: true });
     checkTrigger();
 
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) {
-          if (e.isIntersecting) {
-            setOnHome(false);
-          } else if (e.boundingClientRect.top > 0) {
-            setOnHome(true);
-          } else if (e.boundingClientRect.bottom < 0) {
-            setOnHome(false);
+    const s2 = document.getElementById("challenges");
+    let io: IntersectionObserver | null = null;
+    if (s2) {
+      io = new IntersectionObserver(
+        (entries) => {
+          for (const e of entries) {
+            if (e.isIntersecting) {
+              setOnHome(false);
+            } else if (e.boundingClientRect.top > 0) {
+              setOnHome(true);
+            } else if (e.boundingClientRect.bottom < 0) {
+              setOnHome(false);
+            }
           }
-        }
-      },
-      { rootMargin: "0px 0px -4% 0px" }
-    );
-    io.observe(s2);
+        },
+        { rootMargin: "0px 0px -4% 0px" }
+      );
+      io.observe(s2);
+    }
 
     return () => {
       window.removeEventListener("scroll", checkTrigger);
-      io.disconnect();
+      io?.disconnect();
     };
   }, [isMobile]);
 
@@ -223,6 +266,8 @@ export default function Nav({ onWaitlist }: NavProps) {
           <img
             src="/assets/vaya-logo-500.webp"
             alt="VAYA"
+            width={41}
+            height={38}
             style={{
               height: isMobile ? "38px" : "var(--logo-h)",
               width: "auto",

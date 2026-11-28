@@ -38,3 +38,4 @@ export default function SecretAdminTrigger({ children }: SecretAdminTriggerProps
     </span>
   );
 }
+

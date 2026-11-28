@@ -16,7 +16,7 @@ import {
   LAYER_CONFIG,
   PROBLEM_SEQUENCE,
   DEFAULT_ACTIVE_ID,
-  PROBLEM_WEBP_MAP,
+  PROBLEM_MEDIA_MAP,
   type Problem,
 } from "./data/problems";
 
@@ -217,10 +217,10 @@ export default function Section2() {
   const handleCardHover = useCallback((id: string) => {
     setActiveId(id);
 
-    // Preload only this card's animated webp on hover
+    // Preload only this card's lightweight poster on hover
     if (!preloadedRef.current.has(id)) {
       preloadedRef.current.add(id);
-      const src = PROBLEM_WEBP_MAP[id];
+      const src = PROBLEM_MEDIA_MAP[id]?.poster;
       if (src && typeof window !== "undefined") {
         const img = new Image();
         img.src = src;
@@ -480,6 +480,8 @@ export default function Section2() {
             alt=""
             width={2400}
             height={386}
+            loading="lazy"
+            decoding="async"
             style={{
               display: "block",
               width: "100%",

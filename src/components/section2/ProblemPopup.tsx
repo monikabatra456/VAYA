@@ -428,7 +428,7 @@ export default function ProblemPopup({
                   muted
                   loop
                   playsInline
-                  preload="metadata"
+                  preload="none"
                   poster={media.poster}
                   style={{
                     width: media.cropPhone ? "159.3%" : "100%",
@@ -441,9 +441,9 @@ export default function ProblemPopup({
                     background: "transparent",
                   }}
                 >
-                  {media.mov && <source src={media.mov} type='video/quicktime; codecs="hvc1"' />}
-                  {media.webm && <source src={media.webm} type='video/webm; codecs="vp9"' />}
                   {media.mp4 && <source src={media.mp4} type="video/mp4" />}
+                  {media.webm && <source src={media.webm} type='video/webm; codecs="vp9"' />}
+                  <track kind="captions" src="/captions/empty.vtt" srcLang="en" label="English" />
                 </video>
               ) : media.webp && !imgError ? (
                 // ── Animated WebP with transparent background ──

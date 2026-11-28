@@ -17,3 +17,13 @@ firebase-debug.log*
 
 scratch/
 *.tsbuildinfo
+*.har
+screen-capture*.webm
+Screenshot*.png
+screenshot*.png
+screenshot_*.png
+vaya-floating-cards*.zip
+/earth-*.jpg
+/earth-*.png
+/hero-clear.jpg
+debug.log

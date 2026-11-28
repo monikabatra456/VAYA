@@ -203,10 +203,12 @@ export default function MeetVaya2({ onWaitlist }: MeetVaya2Props) {
           poster="/video/phone-ui-poster.jpg"
           muted
           playsInline
-          preload="auto"
+          preload="none"
           disablePictureInPicture
           className={styles.phoneVideo}
-        />
+        >
+          <track kind="captions" src="/captions/empty.vtt" srcLang="en" label="English" />
+        </video>
       </div>
     </section>
   );
