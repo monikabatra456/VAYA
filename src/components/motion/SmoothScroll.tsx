@@ -20,10 +20,14 @@ export default function SmoothScroll() {
 
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
+    let cancelled = false;
     let lenisInstance: any = null;
     let tickerFn: ((time: number) => void) | null = null;
+    let onLoad: (() => void) | null = null;
+    let onOrientation: (() => void) | null = null;
 
     import('lenis').then(({ default: Lenis }) => {
+      if (cancelled) return;
       lenisInstance = new Lenis({
         duration: 1.15,
         easing: (t: number) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
@@ -48,23 +52,26 @@ export default function SmoothScroll() {
 
       if (typeof document !== 'undefined' && document.fonts?.ready) {
         document.fonts.ready.then(() => {
-          ScrollTrigger.refresh();
+          if (!cancelled) ScrollTrigger.refresh();
         });
       }
 
       if (typeof window !== 'undefined') {
-        window.addEventListener('load', () => {
-          ScrollTrigger.refresh();
-        });
-        window.addEventListener('orientationchange', () => {
+        onLoad = () => ScrollTrigger.refresh();
+        onOrientation = () => {
           setTimeout(() => {
-            ScrollTrigger.refresh();
+            if (!cancelled) ScrollTrigger.refresh();
           }, 200);
-        });
+        };
+        window.addEventListener('load', onLoad);
+        window.addEventListener('orientationchange', onOrientation);
       }
     });
 
     return () => {
+      cancelled = true;
+      if (onLoad) window.removeEventListener('load', onLoad);
+      if (onOrientation) window.removeEventListener('orientationchange', onOrientation);
       if (tickerFn) gsap.ticker.remove(tickerFn);
       if (lenisInstance) {
         lenisInstance.destroy();

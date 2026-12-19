@@ -81,6 +81,8 @@ html, body {
   object-fit: cover;
   display: block;
   will-change: transform, opacity;
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
   pointer-events: none;
 }
 
@@ -101,13 +103,14 @@ html, body {
   width: 30vw;
   max-width: 580px;
   will-change: transform, opacity;
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
   pointer-events: none;
 }
 .hero-plane img {
   display: block;
   width: 100%;
   height: auto;
-  filter: drop-shadow(0 6px 18px rgba(37,32,95,0.16));
 }
 .hero-contrail {
   position: absolute;

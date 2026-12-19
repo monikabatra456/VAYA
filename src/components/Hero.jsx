@@ -6,10 +6,16 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { HERO_CONFIG as C } from "@/app/heroConfig";
+
+if (typeof window !== "undefined") {
+  gsap.registerPlugin(ScrollTrigger);
+}
 
 // ── Asset paths ──────────────────────────────────────────────────────────────
 const PLANE_SRC          = "/assets/plane-1000.webp";
+const PLANE_MOBILE_SRC   = "/assets/plane-600.webp";
 const SCENE_B_SRC        = "/hero/scene-b.webp";
 const SCENE_B_MOBILE_SRC = "/hero/scene-b-mobile.webp";
 
@@ -106,8 +112,6 @@ export default function Hero() {
     setIsMobile(mobile);
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    let wrapperTop  = 0;
-    let scrollMax   = 1;
     let planeW = 0, planeH = 0;
     let planeStartX = 0, planeStartY = 0;
     let planeEndX   = 0, planeEndY   = 0;
@@ -117,12 +121,6 @@ export default function Hero() {
       H      = window.innerHeight;
       mobile = W < 768;
       setIsMobile(mobile);
-
-      const scrollLen = ((mobile ? C.SCROLL_LENGTH_MOBILE : C.SCROLL_LENGTH) / 100) * H;
-      scrollMax = Math.max(1, scrollLen - H);
-
-      const rect = wrapper.getBoundingClientRect();
-      wrapperTop = rect.top + window.scrollY;
 
       const planeVw = mobile ? C.PLANE_WIDTH_MOBILE : C.PLANE_WIDTH_DESKTOP;
       planeW = (planeVw / 100) * W;
@@ -152,16 +150,22 @@ export default function Hero() {
     // Intersection + tab visibility
     let isVisible    = true;
     let isTabVisible = !document.hidden;
+    let birdsVisible = false;
+
+    const syncBirdLoops = () => {
+      const shouldRun = isVisible && isTabVisible && birdsVisible;
+      idleLoopsRef.current.forEach((tl) => (shouldRun ? tl.resume() : tl.pause()));
+    };
 
     const io = new IntersectionObserver(([e]) => {
       isVisible = e.isIntersecting;
-      idleLoopsRef.current.forEach(tl => isVisible ? tl.resume() : tl.pause());
+      syncBirdLoops();
     }, { threshold: 0 });
     io.observe(wrapper);
 
     const onVisibilityChange = () => {
       isTabVisible = !document.hidden;
-      idleLoopsRef.current.forEach(tl => isTabVisible ? tl.resume() : tl.pause());
+      syncBirdLoops();
     };
     document.addEventListener("visibilitychange", onVisibilityChange);
 
@@ -211,9 +215,6 @@ export default function Hero() {
       }
     });
 
-
-    // Scroll loop
-    let current = 0;
 
     function applyTransforms(p) {
       const t = performance.now() / 1000;
@@ -269,24 +270,47 @@ export default function Hero() {
 
       // ─── Apply layer transforms ───────────────────────────────────────────
       if (baseRef.current) {
-        baseRef.current.style.transform = `translate3d(${(sway(0)+driftBaseX).toFixed(1)}px,0px,0) scale3d(${scaleBase.toFixed(4)},${scaleBase.toFixed(4)},1)`;
-        baseRef.current.style.opacity   = baseOp.toFixed(4);
+        baseRef.current.style.visibility = baseOp > 0.002 ? "visible" : "hidden";
+        if (baseOp > 0.002) {
+          baseRef.current.style.transform = `translate3d(${(sway(0)+driftBaseX).toFixed(1)}px,0px,0) scale3d(${scaleBase.toFixed(4)},${scaleBase.toFixed(4)},1)`;
+          baseRef.current.style.opacity   = baseOp.toFixed(4);
+        }
       }
       if (cloudFarRef.current) {
-        cloudFarRef.current.style.transform = `translate3d(${(sway(1.2)+driftFarX).toFixed(1)}px,0px,0) scale3d(${scaleFar.toFixed(4)},${scaleFar.toFixed(4)},1)`;
-        cloudFarRef.current.style.opacity   = (cloudFarMidOp * baseOp).toFixed(4);
+        const farOp = cloudFarMidOp * baseOp;
+        cloudFarRef.current.style.visibility = farOp > 0.002 ? "visible" : "hidden";
+        if (farOp > 0.002) {
+          cloudFarRef.current.style.transform = `translate3d(${(sway(1.2)+driftFarX).toFixed(1)}px,0px,0) scale3d(${scaleFar.toFixed(4)},${scaleFar.toFixed(4)},1)`;
+          cloudFarRef.current.style.opacity   = farOp.toFixed(4);
+        }
       }
       if (cloudMidRef.current) {
-        cloudMidRef.current.style.transform = `translate3d(${(sway(2.4)+driftMidX).toFixed(1)}px,${driftMidY.toFixed(1)}px,0) scale3d(${scaleMid.toFixed(4)},${scaleMid.toFixed(4)},1)`;
-        cloudMidRef.current.style.opacity   = (cloudFarMidOp * baseOp).toFixed(4);
+        const midOp = cloudFarMidOp * baseOp;
+        cloudMidRef.current.style.visibility = midOp > 0.002 ? "visible" : "hidden";
+        if (midOp > 0.002) {
+          cloudMidRef.current.style.transform = `translate3d(${(sway(2.4)+driftMidX).toFixed(1)}px,${driftMidY.toFixed(1)}px,0) scale3d(${scaleMid.toFixed(4)},${scaleMid.toFixed(4)},1)`;
+          cloudMidRef.current.style.opacity   = midOp.toFixed(4);
+        }
       }
       if (cloudNearRef.current) {
-        cloudNearRef.current.style.transform = `translate3d(${(sway(3.6)+driftNearX).toFixed(1)}px,${driftNearY.toFixed(1)}px,0) scale3d(${scaleNear.toFixed(4)},${scaleNear.toFixed(4)},1)`;
-        cloudNearRef.current.style.opacity   = cloudNearOp.toFixed(4);
+        cloudNearRef.current.style.visibility = cloudNearOp > 0.002 ? "visible" : "hidden";
+        if (cloudNearOp > 0.002) {
+          cloudNearRef.current.style.transform = `translate3d(${(sway(3.6)+driftNearX).toFixed(1)}px,${driftNearY.toFixed(1)}px,0) scale3d(${scaleNear.toFixed(4)},${scaleNear.toFixed(4)},1)`;
+          cloudNearRef.current.style.opacity   = cloudNearOp.toFixed(4);
+        }
       }
       if (sceneBRef.current) {
-        sceneBRef.current.style.transform = `scale3d(${scaleSceneB.toFixed(4)},${scaleSceneB.toFixed(4)},1)`;
-        sceneBRef.current.style.opacity   = sceneBOp.toFixed(4);
+        sceneBRef.current.style.visibility = sceneBOp > 0.002 ? "visible" : "hidden";
+        if (sceneBOp > 0.002) {
+          sceneBRef.current.style.transform = `translate3d(0,0,0) scale3d(${scaleSceneB.toFixed(4)},${scaleSceneB.toFixed(4)},1)`;
+          sceneBRef.current.style.opacity   = sceneBOp.toFixed(4);
+        }
+      }
+
+      const nextBirdsVisible = sceneBOp > 0.01;
+      if (nextBirdsVisible !== birdsVisible) {
+        birdsVisible = nextBirdsVisible;
+        syncBirdLoops();
       }
 
       // ─── Vignette "walls closing in" ──────────────────────────────────────
@@ -347,19 +371,19 @@ export default function Hero() {
         }
         const textP  = clamp((p - C.TEXT_START) / C.TEXT_REVEAL_SPAN, 0, 1);
         const driftY = -24 * clamp((p - C.TEXT_START) / (1 - C.TEXT_START), 0, 1);
-        if (textRef.current) textRef.current.style.transform = `translateY(${driftY.toFixed(2)}px)`;
+        if (textRef.current) textRef.current.style.transform = `translate3d(0,${driftY.toFixed(2)}px,0)`;
 
         letterRefs.current.forEach((el, i) => {
           if (!el) return;
           const lp = eout(clamp((textP - i * 0.08) / 0.6, 0, 1));
-          el.style.transform = `translateY(${((1 - lp) * 110).toFixed(2)}%)`;
+          el.style.transform = `translate3d(0,${((1 - lp) * 110).toFixed(2)}%,0)`;
         });
 
         [[tag1Ref, 0.28], [tag2Ref, 0.48]].forEach(([ref, delay]) => {
           if (!ref.current) return;
           const tp = eout(clamp((textP - delay) / 0.45, 0, 1));
           ref.current.style.opacity   = tp.toFixed(4);
-          ref.current.style.transform = `translateY(${((1 - tp) * 24).toFixed(2)}px)`;
+          ref.current.style.transform = `translate3d(0,${((1 - tp) * 24).toFixed(2)}px,0)`;
         });
       } else {
         if (textRef.current && textRef.current.style.visibility !== "hidden") {
@@ -374,18 +398,23 @@ export default function Hero() {
       }
     }
 
-    function tick() {
-      if (!isVisible || !isTabVisible) return;
-      const target = clamp((window.scrollY - wrapperTop) / scrollMax, 0, 1);
-      current += (target - current) * C.DAMPING;
-      applyTransforms(current);
-    }
+    // Synced ScrollTrigger scrub (replaces always-running gsap.ticker scroll polling)
+    const ctx = gsap.context(() => {
+      ScrollTrigger.create({
+        trigger: wrapper,
+        start: "top top",
+        end: "bottom bottom",
+        scrub: 0.5,
+        onUpdate: (self) => {
+          applyTransforms(self.progress);
+        },
+      });
+    }, wrapperRef);
 
-    gsap.ticker.add(tick);
     applyTransforms(0);
 
     return () => {
-      gsap.ticker.remove(tick);
+      ctx.revert();
       idleLoopsRef.current.forEach(tl => tl.kill());
       idleLoopsRef.current = [];
       io.disconnect();
@@ -474,7 +503,10 @@ export default function Hero() {
 
         {/* ── 4. PLANE (z40) ───────────────────────────────────────────────── */}
         <div ref={planeRef} className="hero-plane" style={{ zIndex: Z.plane, visibility: "hidden", opacity: 0 }}>
-          <img src={PLANE_SRC} alt="VAYA airliner" width={1000} height={581} fetchPriority="high" loading="eager" decoding="async" draggable={false}/>
+          <picture>
+            <source media="(max-width: 767px)" srcSet={PLANE_MOBILE_SRC} width={600} height={349} />
+            <img src={PLANE_SRC} alt="VAYA airliner" width={1000} height={581} fetchPriority="high" loading="eager" decoding="async" draggable={false}/>
+          </picture>
           <div ref={contrailRef} className="hero-contrail"/>
         </div>
 

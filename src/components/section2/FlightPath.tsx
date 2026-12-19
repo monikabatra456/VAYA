@@ -214,7 +214,7 @@ const FlightPath = forwardRef<FlightPathRef, FlightPathProps>(function FlightPat
           justifyContent: "center",
           pointerEvents: "none",
           zIndex: 55, // Above cards (50) so plane is always fully visible at card border
-          filter: "drop-shadow(0 2px 6px rgba(229,138,43,0.55))",
+          transform: "translate3d(0, 0, 0)",
           willChange: "transform",
         }}
         aria-hidden="true"

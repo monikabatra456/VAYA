@@ -604,7 +604,7 @@ export default function MeetVaya({ onWaitlist }: MeetVayaProps) {
   }, [applyRevealProgress]);
 
   return (
-
+    <div style={{ position: 'relative' }}>
     <section
 
       id="meet-vaya"
@@ -970,6 +970,7 @@ export default function MeetVaya({ onWaitlist }: MeetVayaProps) {
 
       
     </section>
+    </div>
 
   );
 

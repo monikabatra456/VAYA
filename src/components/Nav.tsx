@@ -36,6 +36,10 @@ export default function Nav({ onWaitlist }: NavProps) {
   const railSlot   = useRef<HTMLDivElement>(null);
   const linkEls    = useRef<(HTMLButtonElement | null)[]>([]);
   const prevOnHome = useRef<boolean>(true);
+  const activeIdRef = useRef(activeId);
+  const onHomeRef   = useRef(onHome);
+  activeIdRef.current = activeId;
+  onHomeRef.current   = onHome;
 
   useEffect(() => {
     setMounted(true);
@@ -172,6 +176,58 @@ export default function Nav({ onWaitlist }: NavProps) {
     };
   }, [isMobile]);
 
+  // ── Build imperative nav buttons inside React-empty slots so GSAP Flip reparenting
+  // never conflicts with React's insertBefore/removeChild reconciliation ────────
+  useEffect(() => {
+    if (isMobile) {
+      linkEls.current = [];
+      return;
+    }
+    const hs = headerSlot.current;
+    const rs = railSlot.current;
+    if (!hs) return;
+
+    const buttons: HTMLButtonElement[] = NAV_PAGES.map((page) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "vaya-nav-btn";
+      btn.setAttribute("data-nav-id", page.id);
+      const isAct = activeIdRef.current === page.id;
+      btn.setAttribute("data-active", isAct ? "true" : "false");
+      if (isAct) btn.setAttribute("aria-current", "page");
+
+      const dot = document.createElement("span");
+      dot.className = "vaya-nav-dot";
+      dot.setAttribute("aria-hidden", "true");
+
+      const roman = document.createElement("span");
+      roman.className = "vaya-nav-roman";
+      roman.textContent = page.roman;
+
+      const label = document.createElement("span");
+      label.className = "vaya-nav-label";
+      label.textContent = page.label;
+
+      const underline = document.createElement("span");
+      underline.className = "vaya-nav-underline";
+      underline.setAttribute("aria-hidden", "true");
+
+      btn.append(dot, roman, label, underline);
+      btn.addEventListener("click", () => scrollToRef.current(page.id));
+      return btn;
+    });
+
+    linkEls.current = buttons;
+    const targetSlot = onHomeRef.current || !rs ? hs : rs;
+    prevOnHome.current = onHomeRef.current || !rs;
+    buttons.forEach((el) => targetSlot.appendChild(el));
+
+    return () => {
+      buttons.forEach((el) => el.remove());
+      linkEls.current = [];
+    };
+  }, [isMobile, mounted]);
+
   // ── GSAP Flip: Flowing morph of link elements between Header and Rail ────────
   useEffect(() => {
     const hs = headerSlot.current;
@@ -193,7 +249,7 @@ export default function Nav({ onWaitlist }: NavProps) {
       props: "opacity,color,fontSize,fontWeight,letterSpacing",
     });
 
-    // Move DOM nodes between slots
+    // Move DOM nodes between React-empty slots
     if (onHome) {
       links.forEach((el) => hs.appendChild(el));
     } else {
@@ -222,7 +278,8 @@ export default function Nav({ onWaitlist }: NavProps) {
       const id = el.getAttribute("data-nav-id");
       const isAct = id === activeId;
       el.setAttribute("data-active", isAct ? "true" : "false");
-      el.setAttribute("aria-current", isAct ? "page" : "false");
+      if (isAct) el.setAttribute("aria-current", "page");
+      else el.removeAttribute("aria-current");
     });
   }, [activeId]);
 
@@ -237,6 +294,8 @@ export default function Nav({ onWaitlist }: NavProps) {
       window.scrollTo({ top, behavior: "smooth" });
     }
   }, []);
+  const scrollToRef = useRef(scrollTo);
+  scrollToRef.current = scrollTo;
 
   const activeIdx = Math.max(0, NAV_PAGES.findIndex((p) => p.id === activeId));
   const progressPct = (activeIdx / (NAV_PAGES.length - 1)) * 100;
@@ -278,30 +337,13 @@ export default function Nav({ onWaitlist }: NavProps) {
           />
         </Link>
 
-        {/* Center: Flip Target 1 (Header slot) */}
+        {/* Center: Flip Target 1 (Header slot — populated imperatively) */}
         {!isMobile && (
           <nav
             ref={headerSlot}
             aria-label="Header navigation"
             className="nav-header-slot"
-          >
-            {NAV_PAGES.map((page, i) => (
-              <button
-                key={page.id}
-                ref={(el) => { linkEls.current[i] = el; }}
-                data-nav-id={page.id}
-                data-active={activeId === page.id ? "true" : "false"}
-                onClick={() => scrollTo(page.id)}
-                aria-current={activeId === page.id ? "page" : undefined}
-                className="vaya-nav-btn"
-              >
-                <span className="vaya-nav-dot" aria-hidden="true" />
-                <span className="vaya-nav-roman">{page.roman}</span>
-                <span className="vaya-nav-label">{page.label}</span>
-                <span className="vaya-nav-underline" aria-hidden="true" />
-              </button>
-            ))}
-          </nav>
+          />
         )}
 
         {/* Right: Login + Join Waitlist */}
